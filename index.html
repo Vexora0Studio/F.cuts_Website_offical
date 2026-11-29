@@ -150,9 +150,19 @@
           'error',
           function (ev) {
             var root = document.getElementById('root');
-            if (root && root.getAttribute('data-boot-pending') === 'true') {
-              showBootFallback(ev && ev.message ? ev.message : 'Script load error');
+            if (!root || root.getAttribute('data-boot-pending') !== 'true') return;
+            var target = ev && ev.target;
+            if (target && target !== window && target.tagName) {
+              if (target.tagName === 'SCRIPT') {
+                showBootFallback('Failed to load script: ' + (target.src || 'unknown script'));
+              }
+              return;
             }
+            var detail = ev && ev.message ? ev.message : 'Runtime boot error';
+            if (ev && ev.filename) {
+              detail += ' (' + ev.filename + ')';
+            }
+            showBootFallback(detail);
           },
           true
         );
