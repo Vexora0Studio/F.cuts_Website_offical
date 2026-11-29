@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Menu, X, Globe } from 'lucide-react';
-import { contactInfo } from '../data';
 import { useLanguage } from '../context/LanguageContext';
+import { useStudioData } from '../context/StudioDataContext';
 import MagneticButton from './MagneticButton';
 
 interface HeaderProps {
@@ -12,6 +12,7 @@ interface HeaderProps {
 
 export default function Header({ activeSection, onNavigate }: HeaderProps) {
   const { language, dir, setLanguage, t } = useLanguage();
+  const { siteSettings } = useStudioData();
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -106,7 +107,7 @@ export default function Header({ activeSection, onNavigate }: HeaderProps) {
             className="flex items-center gap-2.5 cursor-pointer shrink-0 group focus:outline-none"
           >
             <img
-              src={contactInfo.logoPath}
+              src={siteSettings.logoUrl}
               alt="f.cuts logo"
               className="w-8 h-8 object-contain rounded-lg border border-white/15 bg-[#050505] p-0.5 transition-transform duration-200 group-hover:scale-105"
             />

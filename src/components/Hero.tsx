@@ -1,8 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence, useScroll, useTransform, useReducedMotion } from 'motion/react';
 import { Play, Pause, Volume2, VolumeX, ArrowDown, X, Film } from 'lucide-react';
-import { contactInfo } from '../data';
 import { useLanguage } from '../context/LanguageContext';
+import { useStudioData } from '../context/StudioDataContext';
 import MagneticButton from './MagneticButton';
 import ProceduralThumbnail from './ProceduralThumbnail';
 
@@ -13,6 +13,7 @@ interface HeroProps {
 
 export default function Hero({ onStartProject, onExploreWork }: HeroProps) {
   const { t, dir } = useLanguage();
+  const { siteSettings } = useStudioData();
   const heroRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const shouldReduceMotion = useReducedMotion();
@@ -140,7 +141,7 @@ export default function Hero({ onStartProject, onExploreWork }: HeroProps) {
       <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 relative z-10 flex items-center justify-between text-[11px] font-mono text-neutral-400">
         <div className="flex items-center gap-2.5">
           <img
-            src={contactInfo.logoPath}
+            src={siteSettings.logoUrl}
             alt="f.cuts emblem"
             className="w-6 h-6 rounded object-contain border border-white/15"
           />

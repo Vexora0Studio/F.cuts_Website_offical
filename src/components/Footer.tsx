@@ -1,7 +1,8 @@
 import React from 'react';
-import { Youtube, Instagram, Film, ArrowUp, Mail, Phone, MessageCircle } from 'lucide-react';
-import { contactInfo, getContactPlaceholders } from '../data';
+import { Youtube, Instagram, Film, ArrowUp, Mail, Phone, MessageCircle, Shield } from 'lucide-react';
+import { getContactPlaceholders } from '../data';
 import { useLanguage } from '../context/LanguageContext';
+import { useStudioData } from '../context/StudioDataContext';
 
 interface FooterProps {
   onNavigate: (sectionId: string) => void;
@@ -9,15 +10,16 @@ interface FooterProps {
 
 export default function Footer({ onNavigate }: FooterProps) {
   const { language, t } = useLanguage();
+  const { siteSettings } = useStudioData();
   const placeholders = getContactPlaceholders(language);
 
   const handleBackToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const hasEmail = Boolean(contactInfo.email.trim());
-  const hasPhone = Boolean(contactInfo.phone.trim());
-  const cleanedWhatsapp = (contactInfo.whatsapp || contactInfo.phone).replace(/[^\d]/g, '');
+  const hasEmail = Boolean(siteSettings.email.trim());
+  const hasPhone = Boolean(siteSettings.phone.trim());
+  const cleanedWhatsapp = (siteSettings.whatsapp || siteSettings.phone).replace(/[^\d]/g, '');
 
   return (
     <footer id="footer" className="bg-[#050505] border-t border-white/10 py-16 relative z-10">
@@ -27,7 +29,7 @@ export default function Footer({ onNavigate }: FooterProps) {
           <div className="md:col-span-5 space-y-5">
             <div className="flex items-center gap-3.5">
               <img
-                src={contactInfo.logoPath}
+                src={siteSettings.logoUrl}
                 alt="f.cuts logo"
                 className="w-12 h-12 object-contain rounded-xl border border-white/15 bg-[#0b0c10] p-1"
               />
@@ -64,7 +66,7 @@ export default function Footer({ onNavigate }: FooterProps) {
                 <Youtube className="w-4 h-4" />
               </a>
               <a
-                href={contactInfo.instagram}
+                href={siteSettings.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -73,7 +75,7 @@ export default function Footer({ onNavigate }: FooterProps) {
                 <Instagram className="w-4 h-4" />
               </a>
               <a
-                href={contactInfo.tiktok}
+                href={siteSettings.tiktok}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="TikTok"
@@ -155,10 +157,10 @@ export default function Footer({ onNavigate }: FooterProps) {
                   {hasEmail ? (
                     <a
                       dir="ltr"
-                      href={`mailto:${contactInfo.email}`}
+                      href={`mailto:${siteSettings.email}`}
                       className="text-neutral-200 hover:text-[#00E5FF] font-mono font-semibold truncate block"
                     >
-                      {contactInfo.email}
+                      {siteSettings.email}
                     </a>
                   ) : (
                     <span className="text-neutral-300 text-xs">{placeholders.emailPlaceholder}</span>
@@ -173,10 +175,10 @@ export default function Footer({ onNavigate }: FooterProps) {
                   {hasPhone ? (
                     <a
                       dir="ltr"
-                      href={`tel:${contactInfo.phone}`}
+                      href={`tel:${siteSettings.phone}`}
                       className="text-neutral-200 hover:text-[#FF168B] font-mono font-semibold truncate block tabular-nums"
                     >
-                      {contactInfo.phone}
+                      {siteSettings.phone}
                     </a>
                   ) : (
                     <span className="text-neutral-300 text-xs">{placeholders.phonePlaceholder}</span>
@@ -203,13 +205,22 @@ export default function Footer({ onNavigate }: FooterProps) {
 
         {/* Bottom Copyright Row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-neutral-400">
-          <p>
-            {t.footer.copyrightBeforeBrand}{' '}
-            <span dir="ltr" className="font-bold text-white inline-block">
-              f.cuts
-            </span>
-            .
-          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <p>
+              {t.footer.copyrightBeforeBrand}{' '}
+              <span dir="ltr" className="font-bold text-white inline-block">
+                f.cuts
+              </span>
+              .
+            </p>
+            <a
+              href="#/admin"
+              className="inline-flex items-center gap-1.5 text-[11px] font-mono text-neutral-500 hover:text-[#00E5FF] transition-colors"
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span>Admin Portal</span>
+            </a>
+          </div>
 
           <button
             type="button"

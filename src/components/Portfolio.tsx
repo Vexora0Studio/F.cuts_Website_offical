@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useScroll, useTransform, useReducedMotion } from 'motion/react';
 import { Play, Clock, User, Calendar, X, ExternalLink, Film, ChevronLeft, ChevronRight } from 'lucide-react';
-import { portfolioItems } from '../data';
 import { PortfolioItem } from '../types';
 import { useLanguage } from '../context/LanguageContext';
+import { useStudioData } from '../context/StudioDataContext';
 import ProceduralThumbnail from './ProceduralThumbnail';
 import ScrollReveal from './ScrollReveal';
 import MagneticButton from './MagneticButton';
@@ -16,6 +16,7 @@ interface PortfolioProps {
 
 export default function Portfolio({ onOrderSimilar, onContact }: PortfolioProps) {
   const { language, isRTL, t } = useLanguage();
+  const { portfolioItems } = useStudioData();
   const sectionRef = useRef<HTMLElement>(null);
   const prefersReduced = useReducedMotion();
   const { scrollYProgress } = useScroll({

@@ -1,0 +1,460 @@
+{
+  "entities": {
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Authorized Super Admin or Administrator account record for RBAC verification",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "administrator"] },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Studio staff member with one of 8 RBAC roles and permissions",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": [
+            "super_admin",
+            "administrator",
+            "project_manager",
+            "video_editor",
+            "motion_designer",
+            "content_manager",
+            "customer_support",
+            "viewer"
+          ]
+        },
+        "permissions": { "type": "array", "description": "Bounded permission keys (max 25)" },
+        "active": { "type": "boolean" },
+        "assignedProjectsCount": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "fullName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "AdminSession": {
+      "title": "AdminSession",
+      "description": "Tracked administrator authentication session supporting revocation",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "maxLength": 40 },
+        "userAgent": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "revokedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastSeenAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "status", "createdAt", "lastSeenAt"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "CRM client profile managed by F.CUTS studio",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "company": { "type": "string", "maxLength": 140 },
+        "status": { "type": "string", "enum": ["lead", "active", "vip", "inactive"] },
+        "accountManagerId": { "type": "string", "maxLength": 128 },
+        "accountManagerName": { "type": "string", "maxLength": 120 },
+        "totalProjects": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "attachments": { "type": "array", "description": "Max 10 attachment URLs/labels" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "email", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ClientActivity": {
+      "title": "ClientActivity",
+      "description": "CRM client activity and communication timeline entry",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["note", "call", "email", "order", "project", "status_change"] },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "summary", "authorId", "authorName", "createdAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Creative production project controlled by F.CUTS studio",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 180 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 140 },
+        "projectType": {
+          "type": "string",
+          "enum": [
+            "video_editing",
+            "reels_shorts",
+            "youtube_videos",
+            "motion_graphics",
+            "3d_animation",
+            "visual_effects",
+            "color_grading",
+            "ai_video_production",
+            "social_media_content",
+            "custom_creative"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "new",
+            "pending",
+            "in_progress",
+            "editing",
+            "under_review",
+            "revision_requested",
+            "approved",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "assignedEditorId": { "type": "string", "maxLength": 128 },
+        "assignedEditorName": { "type": "string", "maxLength": 120 },
+        "deadline": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "progress": { "type": "number" },
+        "deliverableUrl": { "type": "string", "maxLength": 1000 },
+        "references": { "type": "array" },
+        "milestones": { "type": "array" },
+        "revisionCount": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "projectType", "status", "priority", "progress", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ProjectComment": {
+      "title": "ProjectComment",
+      "description": "Discussion or revision request attached to a project",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "isRevisionRequest": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "message", "isRevisionRequest", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Smart client production order",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 140 },
+        "clientEmail": { "type": "string", "maxLength": 200 },
+        "requestedService": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "budget": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "deadline": { "type": "string", "maxLength": 40 },
+        "attachmentUrls": { "type": "array" },
+        "status": {
+          "type": "string",
+          "enum": ["new", "pending", "accepted", "rejected", "info_requested", "converted", "cancelled"]
+        },
+        "assignedToId": { "type": "string", "maxLength": 128 },
+        "assignedToName": { "type": "string", "maxLength": 120 },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "linkedProjectId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "clientName", "requestedService", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PortfolioCMSItem": {
+      "title": "PortfolioCMSItem",
+      "description": "Published or drafted portfolio item synchronized with public website",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "englishTitle": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "descriptionEn": { "type": "string", "maxLength": 3000 },
+        "category": { "type": "string", "enum": ["youtube", "commercial", "shorts"] },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "duration": { "type": "string", "maxLength": 20 },
+        "softwareUsed": { "type": "array" },
+        "client": { "type": "string", "maxLength": 200 },
+        "clientEn": { "type": "string", "maxLength": 200 },
+        "date": { "type": "string", "maxLength": 30 },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "scheduledAt": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "titleEn", "category", "published", "featured", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ServiceCMSItem": {
+      "title": "ServiceCMSItem",
+      "description": "Dynamic service and pricing package synchronized with public website",
+      "type": "object",
+      "properties": {
+        "number": { "type": "string", "maxLength": 12 },
+        "title": { "type": "string", "maxLength": 180 },
+        "titleEn": { "type": "string", "maxLength": 180 },
+        "englishTitle": { "type": "string", "maxLength": 180 },
+        "shortTag": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "descriptionEn": { "type": "string", "maxLength": 3000 },
+        "visualType": { "type": "string", "enum": ["longform", "shortform", "cinematic", "aivideo", "color"] },
+        "accent": { "type": "string", "enum": ["cyan", "magenta"] },
+        "price": { "type": "number" },
+        "promoPrice": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "deliveryEstimate": { "type": "string", "maxLength": 80 },
+        "packageTier": { "type": "string", "maxLength": 80 },
+        "enabled": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "features": { "type": "array" },
+        "featuresEn": { "type": "array" },
+        "deliverables": { "type": "array" },
+        "deliverablesEn": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["number", "title", "titleEn", "englishTitle", "visualType", "accent", "enabled", "createdBy", "createdAt", "updatedAt"]
+    },
+    "MessageRecord": {
+      "title": "MessageRecord",
+      "description": "Customer inquiry, support ticket, or internal discussion",
+      "type": "object",
+      "properties": {
+        "senderName": { "type": "string", "maxLength": 140 },
+        "senderEmail": { "type": "string", "maxLength": 200 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "body": { "type": "string", "maxLength": 5000 },
+        "channel": { "type": "string", "enum": ["inquiry", "support", "internal", "project"] },
+        "status": { "type": "string", "enum": ["unread", "read", "replied", "archived"] },
+        "priority": { "type": "string", "enum": ["normal", "high"] },
+        "linkedProjectId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderName", "subject", "body", "channel", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AdminNotification": {
+      "title": "AdminNotification",
+      "description": "Global admin notification record",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "maxLength": 600 },
+        "bodyEn": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "enum": ["order", "project", "security", "system", "ai"] },
+        "readBy": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "createdBy", "createdAt"]
+    },
+    "AIConfigRecord": {
+      "title": "AIConfigRecord",
+      "description": "AI provider and model configuration (never stores secret API keys)",
+      "type": "object",
+      "properties": {
+        "providerName": { "type": "string", "maxLength": 100 },
+        "modelId": { "type": "string", "maxLength": 120 },
+        "enabled": { "type": "boolean" },
+        "monthlyTokenLimit": { "type": "number" },
+        "tokensUsed": { "type": "number" },
+        "requestsCount": { "type": "number" },
+        "errorCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["unconfigured", "configured", "disabled"] },
+        "proxyEndpoint": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["providerName", "modelId", "enabled", "monthlyTokenLimit", "status", "updatedBy", "updatedAt"]
+    },
+    "AILogRecord": {
+      "title": "AILogRecord",
+      "description": "AI invocation audit and error telemetry entry",
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string", "maxLength": 128 },
+        "modelId": { "type": "string", "maxLength": 120 },
+        "action": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["success", "error"] },
+        "tokensUsed": { "type": "number" },
+        "errorMessage": { "type": "string", "maxLength": 600 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["providerId", "modelId", "action", "status", "actorId", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and administrative audit event",
+      "type": "object",
+      "properties": {
+        "eventType": { "type": "string", "maxLength": 80 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "targetResource": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "severity", "actorId", "actorEmail", "summary", "createdAt"]
+    },
+    "BackupRecord": {
+      "title": "BackupRecord",
+      "description": "Database snapshot backup with integrity checksum",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "maxLength": 160 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByEmail": { "type": "string", "maxLength": 200 },
+        "collectionsIncluded": { "type": "array" },
+        "recordCounts": { "type": "object" },
+        "checksum": { "type": "string", "maxLength": 128 },
+        "sizeBytes": { "type": "number" },
+        "snapshotJson": { "type": "string", "maxLength": 600000 },
+        "status": { "type": "string", "enum": ["verified", "restored"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "createdBy", "createdByEmail", "checksum", "sizeBytes", "status", "createdAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global F.CUTS website settings synchronized with the public site",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 60 },
+        "siteTitle": { "type": "string", "maxLength": 160 },
+        "siteTitleEn": { "type": "string", "maxLength": 160 },
+        "siteDescription": { "type": "string", "maxLength": 500 },
+        "siteDescriptionEn": { "type": "string", "maxLength": 500 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsapp": { "type": "string", "maxLength": 40 },
+        "instagram": { "type": "string", "maxLength": 500 },
+        "tiktok": { "type": "string", "maxLength": 500 },
+        "defaultLanguage": { "type": "string", "enum": ["ar", "en"] },
+        "defaultTheme": { "type": "string", "enum": ["dark", "light"] },
+        "maintenanceMode": { "type": "boolean" },
+        "seoKeywords": { "type": "string", "maxLength": 400 },
+        "analyticsMeasurementId": { "type": "string", "maxLength": 60 },
+        "emailNotifications": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandName", "siteTitle", "siteTitleEn", "maintenanceMode", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Super Admin and Administrator accounts"
+    },
+    "/team_members/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Team staff directory and RBAC role assignments"
+    },
+    "/team_invites/{inviteEmail}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Verified email-keyed staff invitations claimed on first Google sign-in"
+    },
+    "/admin_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AdminSession" },
+      "description": "Active admin sessions with revocation control"
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "CRM client profiles"
+    },
+    "/clients/{clientId}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/ClientActivity" },
+      "description": "Client communication and activity timeline"
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Studio production projects"
+    },
+    "/projects/{projectId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/ProjectComment" },
+      "description": "Project comments and revision requests"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Smart order management records"
+    },
+    "/portfolio_items/{itemId}": {
+      "schema": { "$ref": "#/entities/PortfolioCMSItem" },
+      "description": "CMS portfolio works synchronized with public website"
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceCMSItem" },
+      "description": "Dynamic services & pricing synchronized with public website"
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/MessageRecord" },
+      "description": "Communication center messages & support tickets"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AdminNotification" },
+      "description": "Global admin notifications"
+    },
+    "/ai_configs/{providerId}": {
+      "schema": { "$ref": "#/entities/AIConfigRecord" },
+      "description": "AI provider configuration without client-stored secrets"
+    },
+    "/ai_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AILogRecord" },
+      "description": "AI request and error history"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable security and RBAC audit logs"
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupRecord" },
+      "description": "Verified backup snapshots for disaster recovery"
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global website identity, contacts, SEO, and maintenance mode"
+    }
+  }
+}

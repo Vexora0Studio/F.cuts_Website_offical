@@ -1,0 +1,110 @@
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+
+const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth = getAuth(app);
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export { firebaseConfig };
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+export interface ConnectionHealth {
+  checkedAt: number;
+  online: boolean;
+  latencyMs: number | null;
+  message?: string;
+}
+
+let lastConnectionHealth: ConnectionHealth = {
+  checkedAt: 0,
+  online: true,
+  latencyMs: null,
+};
+
+export function getLastConnectionHealth(): ConnectionHealth {
+  return lastConnectionHealth;
+}
+
+export async function testConnection(): Promise<ConnectionHealth> {
+  const start = performance.now();
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+    lastConnectionHealth = {
+      checkedAt: Date.now(),
+      online: true,
+      latencyMs: Math.round(performance.now() - start),
+    };
+    return lastConnectionHealth;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const isOffline = message.toLowerCase().includes('the client is offline');
+    if (isOffline) {
+      console.error('Please check your Firebase configuration.');
+    }
+    lastConnectionHealth = {
+      checkedAt: Date.now(),
+      online: !isOffline,
+      latencyMs: Math.round(performance.now() - start),
+      message,
+    };
+    return lastConnectionHealth;
+  }
+}
+
+testConnection();

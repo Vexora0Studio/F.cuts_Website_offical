@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useScroll, useTransform, useReducedMotion } from 'motion/react';
 import { ArrowUpLeft, ArrowUpRight, Check, X } from 'lucide-react';
-import { services } from '../data';
 import { Service } from '../types';
 import { useLanguage } from '../context/LanguageContext';
+import { useStudioData } from '../context/StudioDataContext';
 import ScrollReveal from './ScrollReveal';
 import MagneticButton from './MagneticButton';
 import SectionContactCTA from './SectionContactCTA';
@@ -165,6 +165,7 @@ function ServiceVisualTreatment({
 
 export default function Services({ onSelectOption, onContact }: ServicesProps) {
   const { language, isRTL, t } = useLanguage();
+  const { services } = useStudioData();
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const prefersReduced = useReducedMotion();

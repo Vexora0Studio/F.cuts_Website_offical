@@ -1,0 +1,697 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_.+\\-@]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'hamazamotaz@gmail.com';
+    }
+
+    function hasActiveAdminDoc() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    function hasActiveTeamDoc() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/team_members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.active == true;
+    }
+
+    function hasActiveInvite() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/team_invites/$(request.auth.token.email.lower())) &&
+        get(/databases/$(database)/documents/team_invites/$(request.auth.token.email.lower())).data.active == true;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() ||
+        (hasActiveAdminDoc() &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin');
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() ||
+        (hasActiveAdminDoc() &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['super_admin', 'administrator']) ||
+        (hasActiveTeamDoc() &&
+          get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.role in ['super_admin', 'administrator']);
+    }
+
+    function isTeamMember() {
+      return isAdmin() || hasActiveTeamDoc() || hasActiveInvite();
+    }
+
+    function memberRole() {
+      return isSuperAdmin()
+        ? 'super_admin'
+        : (hasActiveTeamDoc()
+            ? get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.role
+            : (hasActiveInvite()
+                ? get(/databases/$(database)/documents/team_invites/$(request.auth.token.email.lower())).data.role
+                : 'none'));
+    }
+
+    function canManageCRM() {
+      return isAdmin() || memberRole() in ['project_manager', 'customer_support'];
+    }
+
+    function canManageProjects() {
+      return isAdmin() || memberRole() in ['project_manager', 'video_editor', 'motion_designer'];
+    }
+
+    function canManageOrders() {
+      return isAdmin() || memberRole() in ['project_manager', 'customer_support'];
+    }
+
+    function canManageContent() {
+      return isAdmin() || memberRole() == 'content_manager';
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    // Validation Blueprints
+    function isValidAdminAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.role in ['super_admin', 'administrator'] &&
+        data.active is bool &&
+        (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTeamMember(data) {
+      return data.keys().hasAll(['email', 'fullName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'fullName', 'role', 'permissions', 'active', 'assignedProjectsCount', 'createdBy', 'createdAt', 'updatedAt']) &&
+        (!('uid' in data) || (data.uid is string && data.uid.size() <= 128)) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.role in ['super_admin', 'administrator', 'project_manager', 'video_editor', 'motion_designer', 'content_manager', 'customer_support', 'viewer'] &&
+        (!('permissions' in data) || (data.permissions is list && data.permissions.size() <= 25 && (data.permissions.size() == 0 || data.permissions[0] is string))) &&
+        data.active is bool &&
+        (!('assignedProjectsCount' in data) || (data.assignedProjectsCount is number && data.assignedProjectsCount >= 0 && data.assignedProjectsCount <= 10000)) &&
+        (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminSession(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'status', 'createdAt', 'lastSeenAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'userAgent', 'status', 'revokedBy', 'createdAt', 'lastSeenAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.role is string && data.role.size() <= 40 &&
+        (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 300)) &&
+        data.status in ['active', 'revoked'] &&
+        (!('revokedBy' in data) || (data.revokedBy is string && data.revokedBy.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.lastSeenAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['fullName', 'email', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['fullName', 'email', 'phone', 'company', 'status', 'accountManagerId', 'accountManagerName', 'totalProjects', 'notes', 'attachments', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 140 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('company' in data) || (data.company is string && data.company.size() <= 140)) &&
+        data.status in ['lead', 'active', 'vip', 'inactive'] &&
+        (!('accountManagerId' in data) || (data.accountManagerId is string && data.accountManagerId.size() <= 128)) &&
+        (!('accountManagerName' in data) || (data.accountManagerName is string && data.accountManagerName.size() <= 120)) &&
+        (!('totalProjects' in data) || (data.totalProjects is number && data.totalProjects >= 0 && data.totalProjects <= 10000)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 4000)) &&
+        (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 10 && (data.attachments.size() == 0 || data.attachments[0] is string))) &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClientActivity(data) {
+      return data.keys().hasAll(['type', 'summary', 'authorId', 'authorName', 'createdAt']) &&
+        data.keys().hasOnly(['type', 'summary', 'authorId', 'authorName', 'createdAt']) &&
+        data.type in ['note', 'call', 'email', 'order', 'project', 'status_change'] &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+        data.authorId is string && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['title', 'projectType', 'status', 'priority', 'progress', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'clientId', 'clientName', 'projectType', 'status', 'priority', 'assignedEditorId', 'assignedEditorName', 'deadline', 'description', 'progress', 'deliverableUrl', 'references', 'milestones', 'revisionCount', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 128)) &&
+        (!('clientName' in data) || (data.clientName is string && data.clientName.size() <= 140)) &&
+        data.projectType in ['video_editing', 'reels_shorts', 'youtube_videos', 'motion_graphics', '3d_animation', 'visual_effects', 'color_grading', 'ai_video_production', 'social_media_content', 'custom_creative'] &&
+        data.status in ['new', 'pending', 'in_progress', 'editing', 'under_review', 'revision_requested', 'approved', 'completed', 'cancelled'] &&
+        data.priority in ['low', 'medium', 'high', 'urgent'] &&
+        (!('assignedEditorId' in data) || (data.assignedEditorId is string && data.assignedEditorId.size() <= 128)) &&
+        (!('assignedEditorName' in data) || (data.assignedEditorName is string && data.assignedEditorName.size() <= 120)) &&
+        (!('deadline' in data) || (data.deadline is string && data.deadline.size() <= 40)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 5000)) &&
+        data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+        (!('deliverableUrl' in data) || (data.deliverableUrl is string && data.deliverableUrl.size() <= 1000)) &&
+        (!('references' in data) || (data.references is list && data.references.size() <= 10 && (data.references.size() == 0 || data.references[0] is string))) &&
+        (!('milestones' in data) || (data.milestones is list && data.milestones.size() <= 15 && (data.milestones.size() == 0 || data.milestones[0] is map))) &&
+        (!('revisionCount' in data) || (data.revisionCount is number && data.revisionCount >= 0 && data.revisionCount <= 500)) &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProjectComment(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'message', 'isRevisionRequest', 'createdAt']) &&
+        data.keys().hasOnly(['authorId', 'authorName', 'message', 'isRevisionRequest', 'createdAt']) &&
+        data.authorId is string && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+        data.isRevisionRequest is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['orderNumber', 'clientName', 'requestedService', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['orderNumber', 'clientId', 'clientName', 'clientEmail', 'requestedService', 'description', 'budget', 'currency', 'deadline', 'attachmentUrls', 'status', 'assignedToId', 'assignedToName', 'internalNotes', 'linkedProjectId', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 40 &&
+        (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 128)) &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 140 &&
+        (!('clientEmail' in data) || (data.clientEmail is string && data.clientEmail.size() <= 200)) &&
+        data.requestedService is string && data.requestedService.size() >= 1 && data.requestedService.size() <= 180 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 4000)) &&
+        (!('budget' in data) || (data.budget is number && data.budget >= 0 && data.budget <= 10000000)) &&
+        (!('currency' in data) || (data.currency is string && data.currency.size() <= 10)) &&
+        (!('deadline' in data) || (data.deadline is string && data.deadline.size() <= 40)) &&
+        (!('attachmentUrls' in data) || (data.attachmentUrls is list && data.attachmentUrls.size() <= 10 && (data.attachmentUrls.size() == 0 || data.attachmentUrls[0] is string))) &&
+        data.status in ['new', 'pending', 'accepted', 'rejected', 'info_requested', 'converted', 'cancelled'] &&
+        (!('assignedToId' in data) || (data.assignedToId is string && data.assignedToId.size() <= 128)) &&
+        (!('assignedToName' in data) || (data.assignedToName is string && data.assignedToName.size() <= 120)) &&
+        (!('internalNotes' in data) || (data.internalNotes is string && data.internalNotes.size() <= 2000)) &&
+        (!('linkedProjectId' in data) || (data.linkedProjectId is string && data.linkedProjectId.size() <= 128)) &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolioItem(data) {
+      return data.keys().hasAll(['title', 'titleEn', 'category', 'published', 'featured', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'titleEn', 'englishTitle', 'description', 'descriptionEn', 'category', 'videoUrl', 'thumbnailUrl', 'duration', 'softwareUsed', 'client', 'clientEn', 'date', 'featured', 'published', 'scheduledAt', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 200 &&
+        (!('englishTitle' in data) || (data.englishTitle is string && data.englishTitle.size() <= 200)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 3000)) &&
+        (!('descriptionEn' in data) || (data.descriptionEn is string && data.descriptionEn.size() <= 3000)) &&
+        data.category in ['youtube', 'commercial', 'shorts'] &&
+        (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 1000)) &&
+        (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 1000)) &&
+        (!('duration' in data) || (data.duration is string && data.duration.size() <= 20)) &&
+        (!('softwareUsed' in data) || (data.softwareUsed is list && data.softwareUsed.size() <= 10 && (data.softwareUsed.size() == 0 || data.softwareUsed[0] is string))) &&
+        (!('client' in data) || (data.client is string && data.client.size() <= 200)) &&
+        (!('clientEn' in data) || (data.clientEn is string && data.clientEn.size() <= 200)) &&
+        (!('date' in data) || (data.date is string && data.date.size() <= 30)) &&
+        data.featured is bool &&
+        data.published is bool &&
+        (!('scheduledAt' in data) || (data.scheduledAt is string && data.scheduledAt.size() <= 40)) &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServiceItem(data) {
+      return data.keys().hasAll(['number', 'title', 'titleEn', 'englishTitle', 'visualType', 'accent', 'enabled', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['number', 'title', 'titleEn', 'englishTitle', 'shortTag', 'category', 'description', 'descriptionEn', 'visualType', 'accent', 'price', 'promoPrice', 'currency', 'deliveryEstimate', 'packageTier', 'enabled', 'featured', 'features', 'featuresEn', 'deliverables', 'deliverablesEn', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.number is string && data.number.size() >= 1 && data.number.size() <= 12 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 180 &&
+        data.englishTitle is string && data.englishTitle.size() >= 1 && data.englishTitle.size() <= 180 &&
+        (!('shortTag' in data) || (data.shortTag is string && data.shortTag.size() <= 100)) &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 3000)) &&
+        (!('descriptionEn' in data) || (data.descriptionEn is string && data.descriptionEn.size() <= 3000)) &&
+        data.visualType in ['longform', 'shortform', 'cinematic', 'aivideo', 'color'] &&
+        data.accent in ['cyan', 'magenta'] &&
+        (!('price' in data) || (data.price is number && data.price >= 0 && data.price <= 10000000)) &&
+        (!('promoPrice' in data) || (data.promoPrice is number && data.promoPrice >= 0 && data.promoPrice <= 10000000)) &&
+        (!('currency' in data) || (data.currency is string && data.currency.size() <= 10)) &&
+        (!('deliveryEstimate' in data) || (data.deliveryEstimate is string && data.deliveryEstimate.size() <= 80)) &&
+        (!('packageTier' in data) || (data.packageTier is string && data.packageTier.size() <= 80)) &&
+        data.enabled is bool &&
+        (!('featured' in data) || data.featured is bool) &&
+        (!('features' in data) || (data.features is list && data.features.size() <= 12 && (data.features.size() == 0 || data.features[0] is string))) &&
+        (!('featuresEn' in data) || (data.featuresEn is list && data.featuresEn.size() <= 12 && (data.featuresEn.size() == 0 || data.featuresEn[0] is string))) &&
+        (!('deliverables' in data) || (data.deliverables is list && data.deliverables.size() <= 12 && (data.deliverables.size() == 0 || data.deliverables[0] is string))) &&
+        (!('deliverablesEn' in data) || (data.deliverablesEn is list && data.deliverablesEn.size() <= 12 && (data.deliverablesEn.size() == 0 || data.deliverablesEn[0] is string))) &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderName', 'subject', 'body', 'channel', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['senderName', 'senderEmail', 'subject', 'body', 'channel', 'status', 'priority', 'linkedProjectId', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 140 &&
+        (!('senderEmail' in data) || (data.senderEmail is string && data.senderEmail.size() <= 200)) &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 5000 &&
+        data.channel in ['inquiry', 'support', 'internal', 'project'] &&
+        data.status in ['unread', 'read', 'replied', 'archived'] &&
+        (!('priority' in data) || data.priority in ['normal', 'high']) &&
+        (!('linkedProjectId' in data) || (data.linkedProjectId is string && data.linkedProjectId.size() <= 128)) &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'category', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'titleEn', 'body', 'bodyEn', 'category', 'readBy', 'createdBy', 'createdAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        (!('titleEn' in data) || (data.titleEn is string && data.titleEn.size() <= 160)) &&
+        (!('body' in data) || (data.body is string && data.body.size() <= 600)) &&
+        (!('bodyEn' in data) || (data.bodyEn is string && data.bodyEn.size() <= 600)) &&
+        data.category in ['order', 'project', 'security', 'system', 'ai'] &&
+        (!('readBy' in data) || (data.readBy is list && data.readBy.size() <= 50 && (data.readBy.size() == 0 || data.readBy[0] is string))) &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAIConfig(data) {
+      return data.keys().hasAll(['providerName', 'modelId', 'enabled', 'monthlyTokenLimit', 'status', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['providerName', 'modelId', 'enabled', 'monthlyTokenLimit', 'tokensUsed', 'requestsCount', 'errorCount', 'status', 'proxyEndpoint', 'notes', 'updatedBy', 'updatedAt']) &&
+        data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 100 &&
+        data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 120 &&
+        data.enabled is bool &&
+        data.monthlyTokenLimit is number && data.monthlyTokenLimit >= 0 && data.monthlyTokenLimit <= 1000000000 &&
+        (!('tokensUsed' in data) || (data.tokensUsed is number && data.tokensUsed >= 0)) &&
+        (!('requestsCount' in data) || (data.requestsCount is number && data.requestsCount >= 0)) &&
+        (!('errorCount' in data) || (data.errorCount is number && data.errorCount >= 0)) &&
+        data.status in ['unconfigured', 'configured', 'disabled'] &&
+        (!('proxyEndpoint' in data) || (data.proxyEndpoint is string && data.proxyEndpoint.size() <= 400)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.updatedBy is string && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAILog(data) {
+      return data.keys().hasAll(['providerId', 'modelId', 'action', 'status', 'actorId', 'createdAt']) &&
+        data.keys().hasOnly(['providerId', 'modelId', 'action', 'status', 'tokensUsed', 'errorMessage', 'actorId', 'createdAt']) &&
+        data.providerId is string && data.providerId.size() <= 128 &&
+        data.modelId is string && data.modelId.size() <= 120 &&
+        data.action is string && data.action.size() <= 160 &&
+        data.status in ['success', 'error'] &&
+        (!('tokensUsed' in data) || (data.tokensUsed is number && data.tokensUsed >= 0)) &&
+        (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 600)) &&
+        data.actorId is string && data.actorId.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['eventType', 'severity', 'actorId', 'actorEmail', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['eventType', 'severity', 'actorId', 'actorEmail', 'actorRole', 'targetResource', 'summary', 'createdAt']) &&
+        data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 80 &&
+        data.severity in ['info', 'warning', 'critical'] &&
+        data.actorId is string && data.actorId.size() <= 128 &&
+        data.actorEmail is string && data.actorEmail.size() <= 200 &&
+        (!('actorRole' in data) || (data.actorRole is string && data.actorRole.size() <= 40)) &&
+        (!('targetResource' in data) || (data.targetResource is string && data.targetResource.size() <= 200)) &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 800 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidBackup(data) {
+      return data.keys().hasAll(['label', 'createdBy', 'createdByEmail', 'checksum', 'sizeBytes', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['label', 'createdBy', 'createdByEmail', 'collectionsIncluded', 'recordCounts', 'checksum', 'sizeBytes', 'snapshotJson', 'status', 'createdAt']) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 160 &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.createdByEmail is string && data.createdByEmail.size() <= 200 &&
+        (!('collectionsIncluded' in data) || (data.collectionsIncluded is list && data.collectionsIncluded.size() <= 20 && (data.collectionsIncluded.size() == 0 || data.collectionsIncluded[0] is string))) &&
+        (!('recordCounts' in data) || data.recordCounts is map) &&
+        data.checksum is string && data.checksum.size() >= 8 && data.checksum.size() <= 128 &&
+        data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 700000 &&
+        (!('snapshotJson' in data) || (data.snapshotJson is string && data.snapshotJson.size() <= 600000)) &&
+        data.status in ['verified', 'restored'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['brandName', 'siteTitle', 'siteTitleEn', 'maintenanceMode', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['brandName', 'siteTitle', 'siteTitleEn', 'siteDescription', 'siteDescriptionEn', 'logoUrl', 'email', 'phone', 'whatsapp', 'instagram', 'tiktok', 'defaultLanguage', 'defaultTheme', 'maintenanceMode', 'seoKeywords', 'analyticsMeasurementId', 'emailNotifications', 'updatedBy', 'updatedAt']) &&
+        data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60 &&
+        data.siteTitle is string && data.siteTitle.size() >= 1 && data.siteTitle.size() <= 160 &&
+        data.siteTitleEn is string && data.siteTitleEn.size() >= 1 && data.siteTitleEn.size() <= 160 &&
+        (!('siteDescription' in data) || (data.siteDescription is string && data.siteDescription.size() <= 500)) &&
+        (!('siteDescriptionEn' in data) || (data.siteDescriptionEn is string && data.siteDescriptionEn.size() <= 500)) &&
+        (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 1000)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 40)) &&
+        (!('instagram' in data) || (data.instagram is string && data.instagram.size() <= 500)) &&
+        (!('tiktok' in data) || (data.tiktok is string && data.tiktok.size() <= 500)) &&
+        (!('defaultLanguage' in data) || data.defaultLanguage in ['ar', 'en']) &&
+        (!('defaultTheme' in data) || data.defaultTheme in ['dark', 'light']) &&
+        data.maintenanceMode is bool &&
+        (!('seoKeywords' in data) || (data.seoKeywords is string && data.seoKeywords.size() <= 400)) &&
+        (!('analyticsMeasurementId' in data) || (data.analyticsMeasurementId is string && data.analyticsMeasurementId.size() <= 60)) &&
+        (!('emailNotifications' in data) || data.emailNotifications is bool) &&
+        data.updatedBy is string && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Connection health document
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+    }
+
+    // Admins Registry (Super Admin manages admins; owners can read own record)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isSuperAdmin() &&
+        isValidAdminAccount(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isSuperAdmin() &&
+        isValidAdminAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(uid) && isSuperAdmin() && uid != request.auth.uid;
+    }
+
+    // Team & Staff Members (8 RBAC roles)
+    match /team_members/{memberId} {
+      allow get: if isValidId(memberId) && (isOwner(memberId) || isTeamMember());
+      allow list: if isTeamMember();
+      allow create: if isValidId(memberId) && isValidTeamMember(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() &&
+            incoming().createdBy == request.auth.uid &&
+            (incoming().role != 'super_admin' || isSuperAdmin())) ||
+          (isOwner(memberId) && hasActiveInvite() &&
+            incoming().uid == request.auth.uid &&
+            incoming().email.lower() == request.auth.token.email.lower() &&
+            incoming().role == get(/databases/$(database)/documents/team_invites/$(request.auth.token.email.lower())).data.role &&
+            incoming().active == true)
+        );
+      allow update: if isValidId(memberId) && isAdmin() &&
+        isValidTeamMember(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (incoming().role != 'super_admin' || isSuperAdmin()) &&
+        (existing().role != 'super_admin' || isSuperAdmin());
+      allow delete: if isValidId(memberId) && isSuperAdmin();
+    }
+
+    // Verified Email Staff Invites (claimed automatically upon Google Sign-In)
+    match /team_invites/{inviteEmail} {
+      allow get: if isValidEmailId(inviteEmail) &&
+        ((isVerifiedUser() && inviteEmail == request.auth.token.email.lower()) || isTeamMember());
+      allow list: if isAdmin();
+      allow create: if isValidEmailId(inviteEmail) && isAdmin() &&
+        isValidTeamMember(incoming()) &&
+        inviteEmail == incoming().email.lower() &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role != 'super_admin' || isSuperAdmin());
+      allow update: if isValidEmailId(inviteEmail) && isAdmin() &&
+        isValidTeamMember(incoming()) &&
+        inviteEmail == incoming().email.lower() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (incoming().role != 'super_admin' || isSuperAdmin()) &&
+        (existing().role != 'super_admin' || isSuperAdmin());
+      allow delete: if isValidEmailId(inviteEmail) && isAdmin() &&
+        (existing().role != 'super_admin' || isSuperAdmin());
+    }
+
+    // Active Admin Sessions
+    match /admin_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (isAdmin() || (isTeamMember() && existing().uid == request.auth.uid));
+      allow list: if isAdmin() || (isTeamMember() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(sessionId) && isTeamMember() &&
+        isValidAdminSession(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().lastSeenAt == request.time;
+      allow update: if isValidId(sessionId) && isValidAdminSession(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revokedBy', 'lastSeenAt'])) ||
+          (isOwner(existing().uid) && isTeamMember() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastSeenAt', 'status']) &&
+            incoming().status in ['active', 'revoked'])
+        );
+      allow delete: if isValidId(sessionId) && isSuperAdmin();
+    }
+
+    // CRM Clients
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && isTeamMember();
+      allow list: if isTeamMember();
+      allow create: if isValidId(clientId) && canManageCRM() &&
+        isValidClient(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(clientId) && canManageCRM() &&
+        isValidClient(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(clientId) && isAdmin();
+
+      match /activities/{activityId} {
+        allow get: if isValidId(clientId) && isValidId(activityId) && isTeamMember();
+        allow list: if isValidId(clientId) && isTeamMember();
+        allow create: if isValidId(clientId) && isValidId(activityId) && canManageCRM() &&
+          isValidClientActivity(incoming()) &&
+          exists(/databases/$(database)/documents/clients/$(clientId)) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Production Projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isTeamMember();
+      allow list: if isTeamMember();
+      allow create: if isValidId(projectId) && (isAdmin() || memberRole() == 'project_manager') &&
+        isValidProject(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) && isValidProject(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (!(existing().status in ['completed', 'cancelled']) && (
+            memberRole() == 'project_manager' ||
+            (canManageProjects() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'progress', 'deliverableUrl', 'milestones', 'revisionCount', 'updatedAt']))
+          ))
+        );
+      allow delete: if isValidId(projectId) && isAdmin();
+
+      match /comments/{commentId} {
+        allow get: if isValidId(projectId) && isValidId(commentId) && isTeamMember();
+        allow list: if isValidId(projectId) && isTeamMember();
+        allow create: if isValidId(projectId) && isValidId(commentId) && isTeamMember() &&
+          memberRole() != 'viewer' &&
+          isValidProjectComment(incoming()) &&
+          exists(/databases/$(database)/documents/projects/$(projectId)) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Smart Orders
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isTeamMember();
+      allow list: if isTeamMember();
+      allow create: if isValidId(orderId) && canManageOrders() &&
+        isValidOrder(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && canManageOrders() &&
+        isValidOrder(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || !(existing().status in ['converted', 'rejected', 'cancelled']));
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Portfolio CMS (Publicly readable when published; editable by Content Manager / Admin)
+    match /portfolio_items/{itemId} {
+      allow get: if isValidId(itemId) && (existing().published == true || isTeamMember());
+      allow list: if resource.data.published == true || isTeamMember();
+      allow create: if isValidId(itemId) && canManageContent() &&
+        isValidPortfolioItem(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && canManageContent() &&
+        isValidPortfolioItem(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && canManageContent();
+    }
+
+    // Services & Pricing CMS (Publicly readable when enabled; editable by Content Manager / Admin)
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().enabled == true || isTeamMember());
+      allow list: if resource.data.enabled == true || isTeamMember();
+      allow create: if isValidId(serviceId) && canManageContent() &&
+        isValidServiceItem(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId) && canManageContent() &&
+        isValidServiceItem(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // Communication Center Messages
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && isTeamMember();
+      allow list: if isTeamMember();
+      allow create: if isValidId(messageId) && isTeamMember() &&
+        memberRole() != 'viewer' &&
+        isValidMessage(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(messageId) && isTeamMember() &&
+        memberRole() != 'viewer' &&
+        isValidMessage(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Global Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isTeamMember();
+      allow list: if isTeamMember();
+      allow create: if isValidId(notificationId) && isTeamMember() &&
+        memberRole() != 'viewer' &&
+        isValidNotification(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isTeamMember() &&
+        isValidNotification(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['readBy']);
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // AI Command Center Configuration & Logs (Secrets NEVER stored here)
+    match /ai_configs/{providerId} {
+      allow get: if isValidId(providerId) && isTeamMember();
+      allow list: if isTeamMember();
+      allow create, update: if isValidId(providerId) && isAdmin() &&
+        isValidAIConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(providerId) && isSuperAdmin();
+    }
+
+    match /ai_logs/{logId} {
+      allow get: if isValidId(logId) && isTeamMember();
+      allow list: if isTeamMember();
+      allow create: if isValidId(logId) && isTeamMember() &&
+        memberRole() != 'viewer' &&
+        isValidAILog(incoming()) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Security & Audit Logs (Strictly append-only & immutable)
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isTeamMember() &&
+        isValidAuditLog(incoming()) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Backups & Disaster Recovery (Super Admin & Administrator only)
+    match /backups/{backupId} {
+      allow get: if isValidId(backupId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(backupId) && isAdmin() &&
+        isValidBackup(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(backupId) && isSuperAdmin() &&
+        isValidBackup(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(backupId) && isSuperAdmin();
+    }
+
+    // Global Website Settings (Publicly readable for live site sync)
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'global' || isTeamMember());
+      allow list: if isTeamMember();
+      allow create, update: if isValidId(settingId) && isAdmin() &&
+        isValidSiteSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isSuperAdmin();
+    }
+  }
+}
