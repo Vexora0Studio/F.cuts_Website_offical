@@ -33,6 +33,8 @@ jobs:
         run: npm run lint
 
       - name: Build production bundle
+        env:
+          VITE_BASE_PATH: /F.cuts_Website_Offical/
         run: npm run build
 
       - name: Upload GitHub Pages artifact

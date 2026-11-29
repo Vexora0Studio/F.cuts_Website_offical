@@ -18,7 +18,10 @@
       property="og:description"
       content="WE DON'T JUST EDIT. WE CREATE IMPACT. Futuristic video editing, Long Form storytelling, and AI visual production by f.cuts."
     />
-    <meta property="og:image" content="./assets/aistudio/image_6c7b35e0.png" />
+    <meta
+      property="og:image"
+      content="https://vexora0studio.github.io/F.cuts_Website_Offical/assets/aistudio/image_6c7b35e0.png"
+    />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -27,9 +30,70 @@
       name="twitter:description"
       content="Futuristic video editing, Long Form storytelling, Color Grading, and AI Showcase by f.cuts."
     />
-    <meta name="twitter:image" content="./assets/aistudio/image_6c7b35e0.png" />
+    <meta
+      name="twitter:image"
+      content="https://vexora0studio.github.io/F.cuts_Website_Offical/assets/aistudio/image_6c7b35e0.png"
+    />
 
-    <link rel="icon" type="image/png" href="./assets/aistudio/image_6c7b35e0.png" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/image_6c7b35e0.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <!-- Critical dark backdrop & initial boot styles to prevent white-screen flash -->
+    <style>
+      html,
+      body {
+        background-color: #050505;
+        color: #ffffff;
+        margin: 0;
+        min-height: 100%;
+      }
+      #boot-preloader {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background-color: #050505;
+        color: #ffffff;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        text-align: center;
+        padding: 24px;
+      }
+      .boot-brand {
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+      }
+      .boot-brand span {
+        color: #00e5ff;
+      }
+      .boot-bar {
+        width: 160px;
+        height: 2px;
+        background: rgba(255, 255, 255, 0.12);
+        overflow: hidden;
+        border-radius: 999px;
+      }
+      .boot-bar-fill {
+        width: 45%;
+        height: 100%;
+        background: linear-gradient(90deg, #00e5ff, #ffffff, #ff168b);
+        animation: bootSlide 1.1s ease-in-out infinite;
+      }
+      @keyframes bootSlide {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(240%);
+        }
+      }
+    </style>
 
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
@@ -37,8 +101,9 @@
         "@context": "https://schema.org",
         "@type": "ProfessionalService",
         "name": "f.cuts",
+        "url": "https://vexora0studio.github.io/F.cuts_Website_Offical/",
         "description": "Creative video editing, Long Form video design, cinematic editing, professional color grading, and AI visual production studio.",
-        "image": "./assets/aistudio/image_6c7b35e0.png",
+        "image": "https://vexora0studio.github.io/F.cuts_Website_Offical/assets/aistudio/image_6c7b35e0.png",
         "serviceType": [
           "Long Form Video Editing",
           "Short Form Video Editing",
@@ -50,7 +115,56 @@
     </script>
   </head>
   <body class="bg-[#050505] text-white antialiased selection:bg-[#00E5FF] selection:text-[#050505]">
-    <div id="root"></div>
+    <div id="root" data-boot-pending="true">
+      <div id="boot-preloader" dir="ltr">
+        <div class="boot-brand">F.<span>CUTS</span></div>
+        <div class="boot-bar"><div class="boot-bar-fill"></div></div>
+      </div>
+    </div>
+    <noscript>
+      <div style="min-height:100vh;background:#050505;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui,sans-serif;">
+        <p>Please enable JavaScript to view f.cuts Studio. / يرجى تفعيل جافاسكربت لعرض موقع استوديو f.cuts.</p>
+      </div>
+    </noscript>
+    <script>
+      (function () {
+        function showBootFallback(reason) {
+          var root = document.getElementById('root');
+          if (!root || root.getAttribute('data-boot-pending') !== 'true') return;
+          root.innerHTML =
+            '<div style="min-height:100vh;background:#050505;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;text-align:center;">' +
+            '<div style="max-width:420px;background:#0b0c10;border:1px solid rgba(255,255,255,0.15);border-radius:16px;padding:28px;">' +
+            '<div style="font-size:24px;font-weight:800;margin-bottom:12px;" dir="ltr">f.<span style="color:#00e5ff">cuts</span></div>' +
+            '<p style="font-size:14px;color:#d4d4d8;line-height:1.6;margin:0 0 18px;">تعذر تحميل التطبيق. يرجى إعادة المحاولة.<br/>Failed to load the application. Please reload.</p>' +
+            (reason
+              ? '<p style="font-size:11px;color:#71717a;font-family:monospace;word-break:break-word;margin:0 0 18px;" dir="ltr"></p>'
+              : '') +
+            '<button type="button" onclick="window.location.reload()" style="padding:10px 22px;border:none;border-radius:10px;background:#00e5ff;color:#050505;font-weight:800;font-size:12px;cursor:pointer;">Reload / إعادة التحميل</button>' +
+            '</div></div>';
+          if (reason) {
+            var ps = root.querySelectorAll('p');
+            if (ps[1]) ps[1].textContent = String(reason);
+          }
+        }
+        window.addEventListener(
+          'error',
+          function (ev) {
+            var root = document.getElementById('root');
+            if (root && root.getAttribute('data-boot-pending') === 'true') {
+              showBootFallback(ev && ev.message ? ev.message : 'Script load error');
+            }
+          },
+          true
+        );
+        window.addEventListener('unhandledrejection', function (ev) {
+          var root = document.getElementById('root');
+          if (root && root.getAttribute('data-boot-pending') === 'true') {
+            var msg = ev && ev.reason && ev.reason.message ? ev.reason.message : 'Module load error';
+            showBootFallback(msg);
+          }
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

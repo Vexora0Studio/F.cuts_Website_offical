@@ -7,13 +7,14 @@ import './index.css';
 
 const rootEl = document.getElementById('root');
 if (rootEl) {
+  rootEl.removeAttribute('data-boot-pending');
   createRoot(rootEl).render(
     <StrictMode>
-      <LanguageProvider>
-        <ErrorBoundary>
+      <ErrorBoundary>
+        <LanguageProvider>
           <App />
-        </ErrorBoundary>
-      </LanguageProvider>
+        </LanguageProvider>
+      </ErrorBoundary>
     </StrictMode>
   );
 }

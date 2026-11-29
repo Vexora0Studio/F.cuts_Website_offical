@@ -15,12 +15,21 @@ export default function Scene3DCanvas() {
     const container = mountRef.current;
     if (!container) return;
 
-    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let prefersReduced = motionQuery.matches;
+    const motionQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let prefersReduced = motionQuery ? motionQuery.matches : false;
     const handleMotionChange = (e: MediaQueryListEvent) => {
       prefersReduced = e.matches;
     };
-    motionQuery.addEventListener('change', handleMotionChange);
+    if (motionQuery) {
+      if (typeof motionQuery.addEventListener === 'function') {
+        motionQuery.addEventListener('change', handleMotionChange);
+      } else if (typeof motionQuery.addListener === 'function') {
+        motionQuery.addListener(handleMotionChange);
+      }
+    }
 
     // Software WebGL probe
     const isSoftwareGl = (() => {
@@ -56,19 +65,24 @@ export default function Scene3DCanvas() {
         powerPreference: 'high-performance',
         alpha: false,
       });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.18;
+      const maxDpr = isMobileViewport ? 1.5 : 2;
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
+      renderer.setSize(width, height);
+      renderer.shadowMap.enabled = false;
+      container.appendChild(renderer.domElement);
     } catch {
+      if (motionQuery) {
+        if (typeof motionQuery.removeEventListener === 'function') {
+          motionQuery.removeEventListener('change', handleMotionChange);
+        } else if (typeof motionQuery.removeListener === 'function') {
+          motionQuery.removeListener(handleMotionChange);
+        }
+      }
       return;
     }
-
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
-    const maxDpr = isMobileViewport ? 1.5 : 2;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, maxDpr));
-    renderer.setSize(width, height);
-    renderer.shadowMap.enabled = false;
-
-    container.appendChild(renderer.domElement);
 
     let envTexture: THREE.Texture | null = null;
     try {
@@ -526,7 +540,12 @@ export default function Scene3DCanvas() {
       instancedShards.rotation.x = scrollSmoothed * 0.12;
       instancedShards.position.y = -scrollSmoothed * 1.45;
 
-      renderer.render(scene, camera);
+      try {
+        renderer.render(scene, camera);
+      } catch {
+        disposed = true;
+        return;
+      }
 
       if (isSoftwareGl) {
         afterDraw(tick);
@@ -535,18 +554,28 @@ export default function Scene3DCanvas() {
       }
     };
 
-    if (isSoftwareGl) {
-      renderer.render(scene, camera);
-      afterDraw(tick);
-    } else {
-      frameId = requestAnimationFrame(tick);
+    try {
+      if (isSoftwareGl) {
+        renderer.render(scene, camera);
+        afterDraw(tick);
+      } else {
+        frameId = requestAnimationFrame(tick);
+      }
+    } catch {
+      disposed = true;
     }
 
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
-      motionQuery.removeEventListener('change', handleMotionChange);
+      if (motionQuery) {
+        if (typeof motionQuery.removeEventListener === 'function') {
+          motionQuery.removeEventListener('change', handleMotionChange);
+        } else if (typeof motionQuery.removeListener === 'function') {
+          motionQuery.removeListener(handleMotionChange);
+        }
+      }
       window.removeEventListener('scroll', updateScrollTarget);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);

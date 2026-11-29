@@ -7,8 +7,12 @@ export default function CustomCursor() {
   const [cursorMode, setCursorMode] = useState<'default' | 'pointer' | 'view' | 'play'>('default');
 
   useEffect(() => {
-    const isTouch = window.matchMedia('(pointer: coarse)').matches;
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isTouch =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches;
+    const prefersReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (isTouch || prefersReduced) {
       setEnabled(false);
       return;
@@ -26,8 +30,8 @@ export default function CustomCursor() {
       targetX = e.clientX;
       targetY = e.clientY;
 
-      const target = e.target as HTMLElement | null;
-      const customEl = target?.closest('[data-cursor]') as HTMLElement | null;
+      const target = e.target instanceof Element ? e.target : null;
+      const customEl = target ? (target.closest('[data-cursor]') as HTMLElement | null) : null;
       if (customEl) {
         const mode = customEl.getAttribute('data-cursor');
         if (mode === 'view' || mode === 'play') {

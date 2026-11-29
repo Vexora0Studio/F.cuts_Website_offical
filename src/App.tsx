@@ -9,6 +9,7 @@ import Services from './components/Services';
 import Portfolio from './components/Portfolio';
 import About from './components/About';
 import Footer from './components/Footer';
+import ErrorBoundary from './components/ErrorBoundary';
 import { useLanguage } from './context/LanguageContext';
 
 export default function App() {
@@ -67,7 +68,9 @@ export default function App() {
       <CustomCursor />
 
       {/* Scroll-Driven Three.js 3D Studio Experience */}
-      <Scene3DCanvas />
+      <ErrorBoundary fallback={null}>
+        <Scene3DCanvas />
+      </ErrorBoundary>
 
       {/* Minimal Floating Top Navigation */}
       <Header activeSection={activeSection} onNavigate={handleNavigate} />
