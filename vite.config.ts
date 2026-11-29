@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
 export default defineConfig(({ command }) => {
   const base =
     process.env.VITE_BASE_PATH ||
-    (command === 'build' ? '/F.cuts_Website_Offical/' : '/');
+    (command === 'build' ? '/F.cuts_Website_offical/' : '/');
 
   return {
     base,
